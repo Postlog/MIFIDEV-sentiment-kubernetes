@@ -4,8 +4,20 @@ Spring Boot API принимает текст и возвращает `positive`
 
 ## Запуск в Minikube
 
+На macOS с Apple Silicon бинарник можно установить в пользовательский каталог.
+
 ```bash
-minikube start -p sf-sentiment --driver=docker --nodes=2 --cpus=4 --memory=3900mb --kubernetes-version=v1.34.1
+curl -fsSL https://storage.googleapis.com/minikube/releases/v1.39.0/minikube-darwin-arm64 -o /tmp/minikube-darwin-arm64
+mkdir -p "$HOME/.local/bin"
+install -m 0755 /tmp/minikube-darwin-arm64 "$HOME/.local/bin/minikube"
+export PATH="$HOME/.local/bin:$PATH"
+minikube version
+```
+
+В учебном кластере было два узла по 4 CPU. Control plane получил 3900 МБ, worker с мониторингом — 6100 МБ. Команда ниже выделяет по 6100 МБ обоим узлам.
+
+```bash
+minikube start -p sf-sentiment --driver=docker --nodes=2 --cpus=4 --memory=6100mb --kubernetes-version=v1.34.1
 minikube -p sf-sentiment addons enable ingress
 minikube -p sf-sentiment addons enable metrics-server
 docker build -t sf-sentiment:1.0 .
