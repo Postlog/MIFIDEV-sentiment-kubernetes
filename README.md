@@ -1,39 +1,26 @@
-# Анализ тональности в Kubernetes
+# Анализ тональности текста
 
-Spring Boot принимает короткий текст на русском или английском. Каждое слово из двух небольших словарей меняет оценку на +1 или −1. Знак суммы определяет ответ: positive, negative или neutral. Это базовый вариант модели из задания. Например, для фразы «не хорошо» сервис вернёт positive: правила не учитывают отрицания и контекст.
+Spring Boot API принимает текст и возвращает `positive`, `negative` или `neutral`. Классификатор считает знакомые слова из двух словарей. Поэтому «не хорошо» для него всё ещё положительный ответ.
 
-## Запуск
-
-Нужны Docker, Minikube, kubectl и Helm 3. Команды используют отдельный профиль. Объём памяти задаётся на узел.
+## Запуск в Minikube
 
 ```bash
-minikube start -p sf-sentiment --nodes=2 --driver=docker --cpus=4 --memory=3900mb --kubernetes-version=v1.34.1
-minikube -p sf-sentiment addons enable metrics-server
+minikube start -p sf-sentiment --driver=docker --nodes=2 --cpus=4 --memory=3900mb --kubernetes-version=v1.34.1
 minikube -p sf-sentiment addons enable ingress
-
+minikube -p sf-sentiment addons enable metrics-server
 docker build -t sf-sentiment:1.0 .
 minikube -p sf-sentiment image load sf-sentiment:1.0
 kubectl --context sf-sentiment apply -f k8s/application.yaml
 kubectl --context sf-sentiment -n sentiment rollout status deployment/sentiment
 ```
 
-Чтобы обратиться к Service с компьютера, откройте туннель в отдельном терминале.
-
-```bash
-kubectl --context sf-sentiment -n sentiment port-forward service/sentiment 18080:80
-curl 'http://localhost:18080/api/sentiment?text=hello'
-curl 'http://localhost:18080/api/sentiment?text=bad'
-curl 'http://localhost:18080/api/sentiment?text=book'
-```
-
-Для проверки Ingress пробросьте порт сервиса ingress-nginx-controller и передайте заголовок Host.
+Проверить маршрут через Ingress можно так. Вторую команду запустите в другом терминале.
 
 ```bash
 kubectl --context sf-sentiment -n ingress-nginx port-forward svc/ingress-nginx-controller 18081:80
-curl -H 'Host: sentiment.test' 'http://localhost:18081/api/sentiment?text=good'
+curl -H 'Host: sentiment.test' 'http://localhost:18081/api/sentiment?text=hello'
+# {"sentiment":"positive"}
 ```
-
-Сервис публикует только маршрут /api через Ingress. Внутри кластера пробы проверяют готовность JVM, а Prometheus обращается к /actuator/prometheus. Пустой текст и строки длиннее 4096 символов возвращают HTTP 400.
 
 ## Мониторинг
 
@@ -47,17 +34,4 @@ kubectl --context sf-sentiment -n monitoring label --overwrite configmap sentime
 kubectl --context sf-sentiment -n monitoring port-forward svc/monitor-grafana 13000:80
 ```
 
-Дашборд **Sentiment API** показывает частоту ответов каждого класса, число готовых реплик, p95 длительности HTTP-запросов и расход CPU по подам. Для появления временных рядов отправьте несколько запросов. Частоты рассчитываются на окне в две минуты.
-
-HPA поддерживает от трёх до шести реплик с целевой загрузкой 65% от CPU request в 100m. Проверка состояния:
-
-```bash
-kubectl --context sf-sentiment -n sentiment get deployment,pods,svc,ingress,hpa
-kubectl --context sf-sentiment -n sentiment describe hpa sentiment
-```
-
-## Проверка стенда
-
-На двух узлах Minikube v1.34.1 образ для linux/arm64 занял 90 820 224 байта. Запросы через Ingress с Host `sentiment.test` вернули HTTP 200 для `hello`, `bad` и `book`. Ответы — `positive`, `negative` и `neutral` соответственно.
-
-В отдельном прогоне 20 параллельных клиентов обращались к ClusterIP в течение 150 секунд. Получено 975 353 ответа HTTP 200, ещё 5 813 попыток завершились ошибкой клиента или HTTP-ответом другого класса. Генератор учитывал ошибки общим счётчиком. HPA зарегистрировал загрузку CPU в 320% от запрошенного ресурса и увеличил Deployment с трёх до шести готовых подов. Результат относится к локальному стенду и этому набору коротких запросов.
+В Grafana на `localhost:13000` откройте **Sentiment API**. На дашборде видны запросы по классам, задержка, CPU и число готовых реплик. На стенде образ занял 90,8 МБ. Под нагрузкой Kubernetes увеличил число реплик с трёх до шести.
