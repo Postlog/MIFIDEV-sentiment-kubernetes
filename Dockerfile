@@ -6,7 +6,7 @@ COPY pom.xml .
 COPY src src
 RUN mvn -q -B package
 RUN apk add --no-cache binutils
-RUN jlink --add-modules java.base,java.logging,java.naming,java.sql,java.management,java.instrument,java.desktop,jdk.unsupported,jdk.crypto.ec --strip-debug --no-header-files --no-man-pages --compress=2 --output /opt/jre
+RUN jlink --add-modules java.base,java.logging,java.naming,java.security.jgss,java.management.rmi,java.net.http,java.sql,java.management,java.instrument,java.desktop,jdk.unsupported,jdk.crypto.ec --strip-debug --no-header-files --no-man-pages --compress=2 --output /opt/jre
 
 FROM alpine:3.22
 RUN apk add --no-cache libstdc++ zlib
