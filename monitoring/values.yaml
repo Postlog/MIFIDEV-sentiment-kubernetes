@@ -1,0 +1,13 @@
+alertmanager:
+  enabled: false
+prometheus:
+  prometheusSpec:
+    retention: 6h
+    scrapeInterval: 15s
+    resources:
+      requests: {cpu: 100m, memory: 250Mi}
+grafana:
+  defaultDashboardsEnabled: false
+  sidecar:
+    dashboards:
+      searchNamespace: ALL
