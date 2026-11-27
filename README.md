@@ -55,3 +55,9 @@ HPA поддерживает от трёх до шести реплик с це�
 kubectl --context sf-sentiment -n sentiment get deployment,pods,svc,ingress,hpa
 kubectl --context sf-sentiment -n sentiment describe hpa sentiment
 ```
+
+## Проверка стенда
+
+На двух узлах Minikube v1.34.1 образ для linux/arm64 занял 90 820 224 байта. Запросы через Ingress с Host `sentiment.test` вернули HTTP 200 для `hello`, `bad` и `book`. Ответы — `positive`, `negative` и `neutral` соответственно.
+
+В отдельном прогоне 20 параллельных клиентов обращались к ClusterIP в течение 150 секунд. Получено 975 353 ответа HTTP 200, ещё 5 813 попыток завершились ошибкой клиента или HTTP-ответом другого класса. Генератор учитывал ошибки общим счётчиком. HPA зарегистрировал загрузку CPU в 320% от запрошенного ресурса и увеличил Deployment с трёх до шести готовых подов. Результат относится к локальному стенду и этому набору коротких запросов.
